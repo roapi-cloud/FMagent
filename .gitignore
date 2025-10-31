@@ -1,0 +1,22 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environments
+.venv/
+.env/  # environment secrets (ensure actual .env not committed)
+
+# OS / editor
+.DS_Store
+.vscode/
+
+# Test / coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Build
+build/
+dist/
+
