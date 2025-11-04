@@ -1,0 +1,228 @@
+# FM Agent Configuration with Multiple Backends
+# This configuration shows how to set up multiple LLM backends (OpenAI, DeepSeek, Kimi, etc.)
+# and use them together for task completion
+
+# Model providers configuration
+model_providers:
+  # Official OpenAI API
+  openai_official:
+    provider: openai
+    api_key: "${OPENAI_API_KEY}"
+
+  # Self-hosted OpenAI-compatible API (e.g., vLLM, Ollama, etc.)
+  openai_self_hosted:
+    provider: openai
+    api_key: "${MODELSCOPE_API_KEY}"
+    base_url: "${MODELSCOPE_BASE_URL:https://api-inference.modelscope.cn/v1}"
+
+  # DeepSeek API
+  deepseek:
+    provider: openai  # DeepSeek uses OpenAI-compatible API
+    api_key: "${DEEPSEEK_API_KEY}"
+    base_url: "${DEEPSEEK_BASE_URL:https://api.deepseek.com/v1}"
+
+  # Kimi (Moonshot) API
+  kimi:
+    provider: openai  # Kimi uses OpenAI-compatible API
+    api_key: "${KIMI_API_KEY}"
+    base_url: "${KIMI_BASE_URL:https://api.moonshot.cn/v1}"
+
+  # Another self-hosted instance
+  local_vllm:
+    provider: openai
+    api_key: "${LOCAL_VLLM_API_KEY:sk-local}"
+    base_url: "${LOCAL_VLLM_BASE_URL:http://192.168.1.100:8000/v1}"
+
+  # Azure OpenAI
+  azure_openai:
+    provider: azure
+    api_key: "${AZURE_OPENAI_API_KEY}"
+    base_url: "${AZURE_OPENAI_BASE_URL}"
+    api_version: "${AZURE_OPENAI_API_VERSION:2024-02-15-preview}"
+
+  # ModelScope (MiniMax and other models)
+  modelscope:
+    provider: openai  # Will be handled specially in the agent code
+    api_key: "${MODELSCOPE_API_KEY}"
+    base_url: "${MODELSCOPE_BASE_URL:https://api-inference.modelscope.cn/v1}"
+
+# Model configurations
+models:
+  # GPT-4o from official OpenAI
+  gpt-4o-official:
+    model: gpt-4o
+    model_provider: openai_official
+    temperature: 0.7
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+  # GPT-4o Mini from official OpenAI (faster, cheaper)
+  gpt-4o-mini-official:
+    model: gpt-4o-mini
+    model_provider: openai_official
+    temperature: 0.7
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+  # DeepSeek Chat model
+  deepseek-chat:
+    model: deepseek-chat
+    model_provider: deepseek
+    temperature: 0.7
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+  # DeepSeek Coder (good for coding tasks)
+  deepseek-coder:
+    model: deepseek-coder
+    model_provider: deepseek
+    temperature: 0.3  # Lower temperature for coding
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+  # Kimi Chat model
+  kimi-chat:
+    model: moonshot-v1-8k
+    model_provider: kimi
+    temperature: 0.7
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 8192
+
+  # Self-hosted model (e.g., Llama, Qwen, etc.)
+  self-hosted-llama:
+    model: llama-3.1-70b
+    model_provider: openai_self_hosted
+    temperature: 0.7
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+  # Local VLLM instance
+  local-vllm-model:
+    model: qwen2-72b
+    model_provider: local_vllm
+    temperature: 0.7
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+  # Azure GPT-4
+  azure-gpt4:
+    model: gpt-4
+    model_provider: azure_openai
+    temperature: 0.7
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+  # MiniMax M2 from ModelScope
+  minimax-m2:
+    model: MiniMax/MiniMax-M2
+    model_provider: modelscope
+    temperature: 0.7
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+  # ZhipuAI GLM-4.5 from ModelScope
+  zhipuai-glm-4-5:
+    model: ZhipuAI/GLM-4.5
+    model_provider: modelscope
+    temperature: 0.7
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+  # Qwen3 Coder from ModelScope
+  qwen3-coder-480b:
+    model: Qwen/Qwen3-Coder-480B-A35B-Instruct
+    model_provider: modelscope
+    temperature: 0.3  # Lower temperature for coding
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+  # C4AI Command-R Plus from ModelScope
+  c4ai-command-r-plus:
+    model: LLM-Research/c4ai-command-r-plus-08-2024
+    model_provider: modelscope
+    temperature: 0.7
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+  # Qwen3 Next Thinking from ModelScope
+  qwen3-next-thinking:
+    model: Qwen/Qwen3-Next-80B-A3B-Thinking
+    model_provider: modelscope
+    temperature: 0.7
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+  # Mistral Large Instruct from ModelScope
+  mistral-large-instruct:
+    model: mistralai/Mistral-Large-Instruct-2407
+    model_provider: modelscope
+    temperature: 0.7
+    top_p: 0.9
+    top_k: 40
+    parallel_tool_calls: true
+    max_retries: 3
+    max_tokens: 4096
+
+# Agent configurations
+agents:
+  trae_agent:
+    model: gpt-4o-official  # Primary model for the agent
+    models:  # Additional models for hybrid usage
+      - deepseek-coder      # Good for coding tasks
+      - kimi-chat          # Alternative reasoning model
+      - self-hosted-llama  # Local model for cost savings
+      - minimax-m2         # MiniMax model from ModelScope
+      - zhipuai-glm-4-5    # ZhipuAI GLM-4.5 from ModelScope
+      - qwen3-coder-480b   # Qwen3 Coder from ModelScope
+      - c4ai-command-r-plus # C4AI Command-R Plus from ModelScope
+      - qwen3-next-thinking # Qwen3 Next Thinking from ModelScope
+      - mistral-large-instruct # Mistral Large Instruct from ModelScope
+    model_selection_strategy: task_based  # Options: primary, round_robin, load_balance, task_based
+    max_steps: 20
+    tools:
+      - bash
+      - str_replace_based_edit_tool
+      - sequentialthinking
+      - task_done
+      - search_files
+      - run_shell_cmd
+      - oh_editor

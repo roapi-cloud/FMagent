@@ -9,6 +9,9 @@ from .llm_agent import (
     AnthropicLitellmGeneratingAgent,
     GeminiLitellmGeneratingAgent,
     DeepseekLitellmGeneratingAgent,
+    MultiBackendAgent,
+    MultiAgentManager,
+    SWEBenchAgent,
 )
 from .orchestrator import FmOrchestrator
 from .store import InMemoryCandidateStore
@@ -50,6 +53,9 @@ __all__ = [
     "AnthropicLitellmGeneratingAgent",
     "GeminiLitellmGeneratingAgent",
     "DeepseekLitellmGeneratingAgent",
+    "MultiBackendAgent",
+    "MultiAgentManager",
+    "SWEBenchAgent",
     "FmOrchestrator",
     # Stores
     "InMemoryCandidateStore",

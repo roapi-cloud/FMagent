@@ -6,9 +6,15 @@ It is marked as slow and will be skipped automatically if the key is missing.
 from __future__ import annotations
 
 import os
+import sys
+from pathlib import Path
 import pytest
 
-from fm_agent import DeepseekLitellmGeneratingAgent, AgentTaskSpec
+# Add src to path for imports
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+
+from fm_agent.llm_agent import DeepseekLitellmGeneratingAgent
+from fm_agent.models import AgentTaskSpec
 
 DEEPSEEK_KEY = os.getenv("DEEPSEEK_API_KEY")
 
@@ -28,6 +34,7 @@ async def test_deepseek_live_generation_basic():
         assert c.metadata["dry_run"] is False
 
 @pytest.mark.skipif(not DEEPSEEK_KEY, reason="DEEPSEEK_API_KEY not set; skipping live call")
+@pytest.mark.network
 async def test_deepseek_live_generation_temperatures_vary():
     agent = DeepseekLitellmGeneratingAgent(model="deepseek-chat", temperatures=(0.1, 0.9), dry_run=False)
     spec = AgentTaskSpec(task_id="live_ds2", objective="给一个实时风控系统的核心模块设计建议", context={}, parameters={})

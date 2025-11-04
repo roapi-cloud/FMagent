@@ -1,15 +1,15 @@
-# FM Agent Interface and Orchestration Design
+# FM Agent 接口与编排设计
 
-This document describes the programmable interfaces, orchestration flow, and extension points that power the FM Agent evolutionary system. It consolidates the latest implementation work—including high-level experiment helpers, mutation and evaluation strategies, multi-provider LLM integrations, and manifest persistence—into an English reference for developers.
+本文档描述了为 FM Agent 进化系统提供动力的可编程接口、编排流程和扩展点。它将最新的实现工作——包括高层实验助手、变异和评估策略、多提供商 LLM 集成以及清单持久化——整合到一个英文参考中供开发者使用。
 
-## 1. Design Goals
+## 1. 设计目标
 
-- Define a stable, extensible set of agent, orchestrator, and store abstractions that allow heterogeneous backends (local Python, Ray, MCP) to collaborate.
-- Support evolutionary workflows: cold start → mutation → evaluation → selection → multi-round evolution.
-- Capture profiling, lineage, and manifest data for observability and reproducibility.
-- Offer both low-level building blocks and a high-level façade (`ExperimentConfig`, `run_evolution_experiment`) so users can choose between full control and rapid experimentation.
+- 定义一套稳定的、可扩展的代理、编排器和存储抽象，允许异构后端（本地 Python、Ray、MCP）协作。
+- 支持进化工作流：冷启动 → 变异 → 评估 → 选择 → 多轮进化。
+- 捕获分析、血统和清单数据以实现可观察性和可重现性。
+- 提供低层构建块和高层外观（`ExperimentConfig`、`run_evolution_experiment`），让用户可以在完全控制和快速实验之间选择。
 
-## 2. System Overview
+## 2. 系统概述
 
 ```
 +--------------------------------------------------------------+
@@ -29,9 +29,44 @@ This document describes the programmable interfaces, orchestration flow, and ext
           +--------------------------------------------+
 ```
 
-Complementing the orchestrator, the high-level helper builds the full stack—agent configuration, evaluator preset, mutation recipe, manifest path—and returns an `ExperimentResult` containing top candidates and profiling data.
+补充编排器，高层助手构建完整栈——代理配置、评估器预设、变异配方、清单路径——并返回包含顶级候选者和分析数据的 `ExperimentResult`。
 
-## 3. Core Data Structures
+### 2.1 Issue-to-Fix Flow (Multi-Agent Coordination)
+
+为了澄清当用户提交 GitHub Issue 时系统的响应方式，以下 Mermaid 图表跟踪从初始接收到审查和提交的监督驱动流程。这个插图映射到编排器层次结构，并显示人类验证可以干预的地方。
+
+```mermaid
+flowchart TD
+    A[Start / 用户提交GitHub Issue URL] --> B[input_handler_node\n加载仓库与上下文]
+    B --> C[Supervisor Agent\n路线决策]
+    C -->|初步分析| D[Problem Decoder\n解析需求与定位Bug]
+    D -->|生成问题描述&代码上下文| C
+    C -->|制定方案| E[Solution Mapper\n规划改动步骤]
+    E -->|详细改动计划| C
+    C -->|执行修改| F[Problem Solver\n应用代码改动]
+    F -->|修改结果| C
+    C -->|需要复查?| G{Human-in-the-loop?}
+    G -->|是| C
+    G -->|否| H[Supervisor决策下一步]
+
+    H --> I[Multi-Agent Manager\n(仅层级图)]
+    I --> J[Issue Resolve Graph\n(上方Supervisor流程)]
+    J --> K{修复完成?}
+    K -->|否| I
+    K -->|是| L[Reviewer Agent\n生成与运行测试]
+    L --> M{测试通过?}
+    M -->|是| N[Submit Fix / 输出补丁与报告]
+    M -->|否| I
+```
+
+该图表暴露了两个循环：
+
+- **Supervisor 迭代** – 重复分析、规划和解决，直到自动检查（或人类审查员）满意。
+- **审查和测试循环** – 如果测试失败，管理器将控制路由回规划，以便生成新的修复。
+
+此流程与接下来描述的进化编排器配对：监督步骤映射到选择和变异，而审查员对应于评估器和清单阶段。
+
+## 3. 核心数据结构
 
 ### 3.1 `Candidate`
 
@@ -74,7 +109,7 @@ class AgentRunResult:
     stats: dict[str, Any] = field(default_factory=dict)
 ```
 
-### 3.4 `GenericAgent` Protocol
+### 3.4 `GenericAgent` 协议
 
 ```python
 @runtime_checkable
@@ -89,30 +124,30 @@ class GenericAgent(Protocol):
     def supports_batch(self) -> bool: ...
 ```
 
-This shared contract allows the orchestrator to invoke agents, regardless of whether they are in-process Python objects, Ray actors, or MCP services.
+此共享契约允许编排器调用代理，无论它们是进程内 Python 对象、Ray 演员还是 MCP 服务。
 
-## 4. Execution Backends
+## 4. 执行后端
 
-| Backend | Characteristics | Benefits | Trade-offs |
+| 后端 | 特性 | 优势 | 权衡 |
 | --- | --- | --- | --- |
-| Local | In-process Python class | Lowest latency, simplest integration, ideal for prototyping | Limited isolation and scaling |
-| Ray | Distributed actor/task | Horizontal scale, resource tagging, fault isolation | Requires Ray runtime, serialization overhead |
-| MCP | Out-of-process service (HTTP/WebSocket/stdio) | Cross-language, strong isolation, central governance | Higher latency, service discovery and auth required |
+| Local | 进程内 Python 类 | 最低延迟、最简单集成、原型理想 | 隔离和扩展有限 |
+| Ray | 分布式演员/任务 | 水平扩展、资源标记、故障隔离 | 需要 Ray 运行时、序列化开销 |
+| MCP | 进程外服务 (HTTP/WebSocket/stdio) | 跨语言、强隔离、中央治理 | 更高延迟、服务发现和认证必需 |
 
-Each backend implements the `GenericAgent` contract. Existing agents (e.g., `SimpleLocalAgent`, Litellm-based generators) are Local backends; future work can wrap the same interface over Ray or MCP transports.
+每个后端实现 `GenericAgent` 契约。现有的代理（例如 `SimpleLocalAgent`、基于 Litellm 的生成器）是 Local 后端；未来工作可以在 Ray 或 MCP 传输上包装相同接口。
 
-## 5. Orchestrator Responsibilities
+## 5. 编排器职责
 
-`FmOrchestrator` coordinates evolution by:
+`FmOrchestrator` 通过以下方式协调进化：
 
-1. **Initialization** – warms up all agents.
-2. **Cold Start** – generates initial candidates using predefined variants.
-3. **Mutation** – applies a `MutationStrategy` (DEAP-based) to parent candidates each round.
-4. **Evaluation** – scores new candidates via a composite evaluator (keyword heuristics, mock judge, LLM-based reviewer).
-5. **Selection** – retains top or diverse candidates using pluggable `SelectionStrategy` implementations.
-6. **Persistence** – stores evaluated candidates and writes a manifest capturing profiling metrics and best candidates.
+1. **初始化** – 预热所有代理。
+2. **冷启动** – 使用预定义变体生成初始候选者。
+3. **变异** – 每轮对父候选者应用 `MutationStrategy`（基于 DEAP）。
+4. **评估** – 通过复合评估器（关键词启发式、模拟判断、基于 LLM 的审查员）对新候选者评分。
+5. **选择** – 使用可插拔 `SelectionStrategy` 实现保留顶级或多样候选者。
+6. **持久化** – 存储评估候选者和写入捕获分析指标和最佳候选者的清单。
 
-Key hooks:
+关键钩子：
 
 ```python
 await orchestrator.initialize()
@@ -121,29 +156,29 @@ await orchestrator.evolve_round(round_id)
 await orchestrator.shutdown()
 ```
 
-Execution is asynchronous; retries apply exponential backoff and record failure counts per agent. Profiling metadata includes cold-start latency, per-round timing, and total evaluations.
+执行是异步的；重试应用指数退避并记录每个代理的失败计数。分析元数据包括冷启动延迟、每轮计时和总评估。
 
-## 6. Evaluation Strategies
+## 6. 评估策略
 
-- **LengthKeywordEvaluator** – fast heuristic scoring for structural completeness.
-- **MockLLMJudgeEvaluator** – deterministic pseudo-LLM judge for tests.
-- **Litellm-based Evaluators** – real LLM scoring (OpenAI, Anthropic, Gemini, Deepseek) with pydantic validation of JSON responses and offline fallbacks.
-- **CompositeEvaluator** – aggregates multiple evaluators and produces a unified primary score plus metric breakdown.
+- **LengthKeywordEvaluator** – 快速启发式评分用于结构完整性。
+- **MockLLMJudgeEvaluator** – 确定性伪 LLM 判断用于测试。
+- **基于 Litellm 的评估器** – 真实 LLM 评分（OpenAI、Anthropic、Gemini、Deepseek），具有 JSON 响应的 pydantic 验证和离线回退。
+- **CompositeEvaluator** – 聚合多个评估器并产生统一的首要分数加上指标细分。
 
-## 7. Mutation and Diversity
+## 7. 变异与多样性
 
-- `DeapMutationEngine` wraps DEAP to mutate objectives and context snippets using phrase recipes (e.g., `quality_default`, `risk_focus`).
-- Diversity is encouraged via embeddings (character n-gram) and selection strategies like `TopKSelection` or `DiversityAwareTopKSelection`.
+- `DeapMutationEngine` 包装 DEAP 以使用短语配方（例如 `quality_default`、`risk_focus`）变异目标和上下文片段。
+- 通过嵌入（字符 n-gram）和选择策略如 `TopKSelection` 或 `DiversityAwareTopKSelection` 鼓励多样性。
 
-## 8. Candidate Storage & Manifest
+## 8. 候选存储与清单
 
-`InMemoryCandidateStore` (with optional JSONL persistence) maintains candidates, enabling queries:
+`InMemoryCandidateStore`（带有可选 JSONL 持久化）维护候选者，支持查询：
 
-- `topk(k)` – highest scoring candidates.
-- `by_parent(parent_id)` – lineage traversal.
-- `filter(predicate)` – custom selection.
+- `topk(k)` – 最高评分候选者。
+- `by_parent(parent_id)` – 血统遍历。
+- `filter(predicate)` – 自定义选择。
 
-After shutdown, the orchestrator writes a manifest containing:
+关闭后，编排器写入包含以下内容的清单：
 
 ```json
 {
@@ -158,11 +193,11 @@ After shutdown, the orchestrator writes a manifest containing:
 }
 ```
 
-This aids reproducibility and post-run inspection.
+这有助于可重现性和运行后检查。
 
-## 9. High-Level Experiment API
+## 9. 高层实验 API
 
-To streamline experimentation, the package exposes a convenience layer:
+为了简化实验，包暴露了一个便利层：
 
 ```python
 from fm_agent.highlevel import ExperimentConfig, run_evolution_experiment
@@ -178,52 +213,52 @@ result = run_evolution_experiment(config)
 print(result.best_candidate.score, result.best_candidate.content[:500])
 ```
 
-Features:
+特性：
 
-- Automatic provider detection using environment variables (`OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, etc.).
-- Configurable presets for evaluators (`default`, `fast`, `lightweight`, `llm-only`).
-- Mutation recipes and selection parameters adjustable via config or defaults override.
-- Manifest path auto-resolved; store available on the returned `ExperimentResult`.
-- Async variant `async_run_evolution_experiment` for integration into existing event loops.
+- 使用环境变量（`OPENAI_API_KEY`、`DEEPSEEK_API_KEY` 等）自动检测提供商。
+- 可配置评估器预设（`default`、`fast`、`lightweight`、`llm-only`）。
+- 通过配置或默认覆盖调整变异配方和选择参数。
+- 清单路径自动解析；存储在返回的 `ExperimentResult` 上可用。
+- 异步变体 `async_run_evolution_experiment` 用于集成到现有事件循环。
 
-## 10. Lifecycle & Error Handling
+## 10. 生命周期与错误处理
 
-| Phase | Action | Notes |
+| 阶段 | 动作 | 注释 |
 | --- | --- | --- |
-| Warmup | `agent.warmup()` | Preload model/context, validate credentials |
-| Cold Start | `orchestrator.cold_start()` | Populate initial candidate pool |
-| Evolution | `orchestrator.evolve_round()` | Mutation + evaluation + persistence |
-| Shutdown | `agent.shutdown()` | Release resources, write manifest |
+| Warmup | `agent.warmup()` | 预加载模型/上下文、验证凭据 |
+| Cold Start | `orchestrator.cold_start()` | 填充初始候选池 |
+| Evolution | `orchestrator.evolve_round()` | 变异 + 评估 + 持久化 |
+| Shutdown | `agent.shutdown()` | 释放资源、写入清单 |
 
-Error & retry policies:
+错误与重试策略：
 
-- `asyncio.wait_for` enforces per-task timeouts.
-- Retries use exponential backoff; repeated failures are logged in profiling data.
-- Dry-run mode provides deterministic output when LLM keys are unavailable.
+- `asyncio.wait_for` 强制每任务超时。
+- 重试使用指数退避；重复失败记录在分析数据中。
+- 干运行模式在 LLM 密钥不可用时提供确定性输出。
 
-## 11. Monitoring Signals
+## 11. 监控信号
 
-| Metric | Description |
+| 指标 | 描述 |
 | --- | --- |
-| Generation latency | Time to produce candidates per task |
-| Success rate | Successful runs vs. attempts |
-| Token usage | Prompt/completion consumption from LLM providers |
-| Score trajectory | Average/best score per round |
-| Diversity index | Pairwise embedding distance, if embeddings enabled |
-| Failure reasons | Timeout, HTTP error, validation failure, etc. |
+| 生成延迟 | 每任务产生候选的时间 |
+| 成功率 | 成功运行 vs. 尝试 |
+| Token 使用 | 来自 LLM 提供商的提示/完成消耗 |
+| 分数轨迹 | 每轮平均/最佳分数 |
+| 多样性指数 | 如果启用嵌入，则为成对嵌入距离 |
+| 失败原因 | 超时、HTTP 错误、验证失败等 |
 
-The manifest and profiling dictionary expose these metrics for downstream dashboards.
+清单和分析字典为下游仪表板暴露这些指标。
 
-## 12. Extension Roadmap
+## 12. 扩展路线图
 
-1. **Parallel dispatch** – execute multiple mutations concurrently to reduce round latency.
-2. **Refinement pass** – apply a second-stage agent to the best candidate for polishing.
-3. **Caching layer** – memoize identical prompts/temperatures to save tokens.
-4. **Config-driven orchestrator** – load experiment settings from YAML/JSON.
-5. **Service backends** – wrap agents with Ray or MCP proxies for scale/isolation.
-6. **Visualization** – add CLI/GUI dashboards to inspect evolution in real time.
+1. **并行调度** – 并发执行多个变异以减少轮延迟。
+2. **精炼通道** – 对最佳候选应用第二阶段代理进行抛光。
+3. **缓存层** – 记忆化相同提示/温度以节省 token。
+4. **配置驱动编排器** – 从 YAML/JSON 加载实验设置。
+5. **服务后端** – 用 Ray 或 MCP 代理包装代理以实现规模/隔离。
+6. **可视化** – 添加 CLI/GUI 仪表板以实时检查进化。
 
-## 13. Minimal End-to-End Example
+## 13. 最小端到端示例
 
 ```python
 from fm_agent.highlevel import ExperimentConfig, run_evolution_experiment
@@ -245,14 +280,14 @@ print(f"Best score: {best.score:.3f}")
 print(best.content[:400])
 ```
 
-This sample mirrors `examples/highlevel_quick_start.py`, demonstrating how little code is required to run an evolutionary loop with real LLM providers when API keys are present.
+此示例镜像 `examples/highlevel_quick_start.py`，演示当 API 密钥存在时，使用真实 LLM 提供商运行进化循环所需的最少代码。
 
-## 14. Conclusion
+## 14. 结论
 
-The FM Agent architecture offers a layered approach:
+FM Agent 架构提供了一个分层方法：
 
-- **Core primitives** allow deep customization over agents, evaluators, strategies, and persistence.
-- **High-level APIs** accelerate common use cases while remaining extensible via config overrides.
-- **Backends** (local, Ray, MCP) can co-exist, enabling gradual scaling from single-machine experiments to service-oriented deployments.
+- **核心原语** 允许对代理、评估器、策略和持久化进行深度定制。
+- **高层 API** 加速常见用例，同时通过配置覆盖保持可扩展性。
+- **后端**（本地、Ray、MCP）可以共存，实现从单机实验到面向服务部署的渐进扩展。
 
-Continued work will focus on parallel execution, refinement strategies, and richer observability while preserving the composable interfaces established here.
+持续工作将专注于并行执行、精炼策略和更丰富的可观察性，同时保留此处建立的可组合接口。

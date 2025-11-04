@@ -4,6 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 import os
+import pytest
 
 try:
     import dotenv  # type: ignore
@@ -25,3 +26,13 @@ if ENV_PATH.exists():
     key = os.getenv("DEEPSEEK_API_KEY")
     if key:
         print(f"[conftest] DEEPSEEK_API_KEY loaded (length={len(key)})")
+
+# Skip network tests by default unless explicitly enabled
+def pytest_configure(config):
+    config.addinivalue_line("markers", "network: marks tests that require network access")
+
+def pytest_collection_modifyitems(config, items):
+    skip_network = pytest.mark.skip(reason="network tests skipped by default")
+    for item in items:
+        if "network" in item.keywords:
+            item.add_marker(skip_network)

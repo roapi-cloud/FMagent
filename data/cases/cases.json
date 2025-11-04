@@ -1,0 +1,257 @@
+{
+  "0a58bd3a-af51-4af5-baeb-80b0eb11d4d8": {
+    "id": "0a58bd3a-af51-4af5-baeb-80b0eb11d4d8",
+    "problem_description": "Python ImportError: No module named 'requests'",
+    "solution": "Enhanced solution: First check if you're in the correct virtual environment with 'which python'. Then install with 'pip install requests'. For conda environments, use 'conda install requests' instead.",
+    "tags": [
+      "python",
+      "import",
+      "pip",
+      "module",
+      "updated"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T16:13:37.705776",
+    "updated_at": "2025-11-03T16:13:37.706443",
+    "similarity_score": 0.0
+  },
+  "3be2733a-96da-4921-aa19-ae651bf8e1bc": {
+    "id": "3be2733a-96da-4921-aa19-ae651bf8e1bc",
+    "problem_description": "JavaScript async function hangs without error",
+    "solution": "Check for unhandled promise rejections. Ensure all async operations have proper error handling with try/catch blocks.",
+    "tags": [
+      "javascript",
+      "async",
+      "promise",
+      "error-handling"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T16:13:37.705985",
+    "updated_at": "2025-11-03T16:13:37.706018",
+    "similarity_score": 0.0
+  },
+  "c48704b8-5e28-42ce-bc9f-c4a52264bb5b": {
+    "id": "c48704b8-5e28-42ce-bc9f-c4a52264bb5b",
+    "problem_description": "Git merge conflict in package.json",
+    "solution": "Use git status to see conflicted files. Edit the file manually to choose which changes to keep, then run git add and git commit.",
+    "tags": [
+      "git",
+      "merge",
+      "conflict",
+      "json"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T16:13:37.706159",
+    "updated_at": "2025-11-03T16:13:37.706188",
+    "similarity_score": 0.0
+  },
+  "769da6bc-4a4d-4f96-bc96-619c5e37da7e": {
+    "id": "769da6bc-4a4d-4f96-bc96-619c5e37da7e",
+    "problem_description": "Command Injection and Path Traversal Vulnerabilities",
+    "solution": "Use subprocess.run with shell=False and proper argument lists\nValidate and sanitize file paths\nUse parameterized queries or prepared statements\nImplement proper input validation",
+    "tags": [
+      "security",
+      "command-injection",
+      "path-traversal",
+      "python"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T16:18:26.594738",
+    "updated_at": "2025-11-03T16:18:26.594953",
+    "similarity_score": 0.0
+  },
+  "0657d5fd-af31-4a79-916b-9f0668ab1ac0": {
+    "id": "0657d5fd-af31-4a79-916b-9f0668ab1ac0",
+    "problem_description": "Command Injection and Path Traversal Vulnerabilities",
+    "solution": "Use subprocess.run with shell=False and proper argument lists\nValidate and sanitize file paths\nUse parameterized queries or prepared statements\nImplement proper input validation",
+    "tags": [
+      "security",
+      "command-injection",
+      "path-traversal",
+      "python"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T16:18:48.448999",
+    "updated_at": "2025-11-03T16:18:48.449225",
+    "similarity_score": 0.0
+  },
+  "34f2a514-a714-4660-a0f7-8c73cfd49213": {
+    "id": "34f2a514-a714-4660-a0f7-8c73cfd49213",
+    "problem_description": "Command Injection and Path Traversal Vulnerabilities",
+    "solution": "Use subprocess.run with shell=False and proper argument lists\nValidate and sanitize file paths\nUse parameterized queries or prepared statements\nImplement proper input validation",
+    "tags": [
+      "security",
+      "command-injection",
+      "path-traversal",
+      "python"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T16:19:04.413076",
+    "updated_at": "2025-11-03T16:19:04.413376",
+    "similarity_score": 0.0
+  },
+  "8efcea98-f6d2-43b3-ace2-284bc073531c": {
+    "id": "8efcea98-f6d2-43b3-ace2-284bc073531c",
+    "problem_description": "Python ImportError: No module named 'requests'",
+    "solution": "Enhanced solution: First check if you're in the correct virtual environment with 'which python'. Then install with 'pip install requests'. For conda environments, use 'conda install requests' instead.",
+    "tags": [
+      "python",
+      "import",
+      "pip",
+      "module",
+      "updated"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T16:20:52.137952",
+    "updated_at": "2025-11-03T16:20:52.139273",
+    "similarity_score": 0.0
+  },
+  "802b0b22-f5be-497a-b043-cdf64014972d": {
+    "id": "802b0b22-f5be-497a-b043-cdf64014972d",
+    "problem_description": "JavaScript async function hangs without error",
+    "solution": "Check for unhandled promise rejections. Ensure all async operations have proper error handling with try/catch blocks.",
+    "tags": [
+      "javascript",
+      "async",
+      "promise",
+      "error-handling"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T16:20:52.138648",
+    "updated_at": "2025-11-03T16:20:52.138690",
+    "similarity_score": 0.0
+  },
+  "02064650-2750-4f01-bc0a-4e72c301bb5a": {
+    "id": "02064650-2750-4f01-bc0a-4e72c301bb5a",
+    "problem_description": "Git merge conflict in package.json",
+    "solution": "Use git status to see conflicted files. Edit the file manually to choose which changes to keep, then run git add and git commit.",
+    "tags": [
+      "git",
+      "merge",
+      "conflict",
+      "json"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T16:20:52.138881",
+    "updated_at": "2025-11-03T16:20:52.138916",
+    "similarity_score": 0.0
+  },
+  "893f2edf-15ab-4f15-afd5-f86198f6029d": {
+    "id": "893f2edf-15ab-4f15-afd5-f86198f6029d",
+    "problem_description": "Python ImportError: No module named 'requests'",
+    "solution": "Enhanced solution: First check if you're in the correct virtual environment with 'which python'. Then install with 'pip install requests'. For conda environments, use 'conda install requests' instead.",
+    "tags": [
+      "python",
+      "import",
+      "pip",
+      "module",
+      "updated"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T16:23:10.544472",
+    "updated_at": "2025-11-03T17:02:07.176939",
+    "similarity_score": 0.0
+  },
+  "fb85df41-5d38-4edc-b824-e2afd5f4ee62": {
+    "id": "fb85df41-5d38-4edc-b824-e2afd5f4ee62",
+    "problem_description": "JavaScript async function hangs without error",
+    "solution": "Check for unhandled promise rejections. Ensure all async operations have proper error handling with try/catch blocks.",
+    "tags": [
+      "javascript",
+      "async",
+      "promise",
+      "error-handling"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T17:00:40.859353",
+    "updated_at": "2025-11-03T17:00:40.861117",
+    "similarity_score": 0.0
+  },
+  "2831953e-2fa5-4786-aab5-48ce81f32b2f": {
+    "id": "2831953e-2fa5-4786-aab5-48ce81f32b2f",
+    "problem_description": "Git merge conflict in package.json",
+    "solution": "Use git status to see conflicted files. Edit the file manually to choose which changes to keep, then run git add and git commit.",
+    "tags": [
+      "git",
+      "merge",
+      "conflict",
+      "json"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T17:00:43.563719",
+    "updated_at": "2025-11-03T17:00:43.564612",
+    "similarity_score": 0.0
+  },
+  "6fc3fcf6-c991-4d8f-92be-3a5f331bd9b2": {
+    "id": "6fc3fcf6-c991-4d8f-92be-3a5f331bd9b2",
+    "problem_description": "Test problem",
+    "solution": "Test solution",
+    "tags": [
+      "test"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T17:26:54.726796",
+    "updated_at": "2025-11-03T17:26:54.727118",
+    "similarity_score": 0.0
+  },
+  "4e7ce4be-285c-4e60-882d-b15bcd18215d": {
+    "id": "4e7ce4be-285c-4e60-882d-b15bcd18215d",
+    "problem_description": "Test problem",
+    "solution": "Test solution",
+    "tags": [
+      "test"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T17:29:29.484175",
+    "updated_at": "2025-11-03T17:29:29.484478",
+    "similarity_score": 0.0
+  },
+  "8df537a6-b8f4-49e8-a2d1-798a636057ce": {
+    "id": "8df537a6-b8f4-49e8-a2d1-798a636057ce",
+    "problem_description": "Test problem",
+    "solution": "Test solution",
+    "tags": [
+      "test"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T17:30:28.618018",
+    "updated_at": "2025-11-03T17:30:28.618329",
+    "similarity_score": 0.0
+  },
+  "2d77b92e-b490-40f1-8ad8-55002fb2c7b1": {
+    "id": "2d77b92e-b490-40f1-8ad8-55002fb2c7b1",
+    "problem_description": "Test problem",
+    "solution": "Test solution",
+    "tags": [
+      "test"
+    ],
+    "context": {},
+    "created_at": "2025-11-03T17:31:14.993298",
+    "updated_at": "2025-11-03T17:31:14.993601",
+    "similarity_score": 0.0
+  },
+  "7949fb76-36dc-4086-aa5d-67b5604254e8": {
+    "id": "7949fb76-36dc-4086-aa5d-67b5604254e8",
+    "problem_description": "Test problem",
+    "solution": "Test solution",
+    "tags": [
+      "test"
+    ],
+    "context": {},
+    "created_at": "2025-11-04T10:45:40.653261",
+    "updated_at": "2025-11-04T10:45:40.653600",
+    "similarity_score": 0.0
+  },
+  "a560be95-95fa-441f-93ff-ce416cca8fa8": {
+    "id": "a560be95-95fa-441f-93ff-ce416cca8fa8",
+    "problem_description": "Test problem",
+    "solution": "Test solution",
+    "tags": [
+      "test"
+    ],
+    "context": {},
+    "created_at": "2025-11-04T10:48:28.109639",
+    "updated_at": "2025-11-04T10:48:28.109968",
+    "similarity_score": 0.0
+  }
+}

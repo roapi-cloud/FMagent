@@ -1,71 +1,85 @@
-# FM-Agent Prototype
+# FM-Agent
 
-A lightweight evolutionary orchestration framework for iteratively improving generated artifacts (plans, code sketches, design documents, incident playbooks, quality improvement roadmaps, etc.) using pluggable agents, evaluators, and selection/mutation strategies. This forked prototype is inspired by and adapts concepts from [baidubce/FM-Agent](https://github.com/baidubce/FM-Agent); huge thanks to the original authors for open-sourcing their research and design insights.
+一个轻量级的进化编排框架，用于使用可插拔代理、评估器和选择/变异策略迭代改进生成的工件（计划、代码草图、设计文档、事件剧本、质量改进路线图等）。这个分支原型受[baidubce/FM-Agent](https://github.com/baidubce/FM-Agent)的启发并适应其概念；非常感谢原作者开源他们的研究和设计见解。
 
-## Features
-- Async orchestrator with timeout + retry and exponential backoff.
-- Pluggable strategies: selection (Top-K, diversity-aware), DEAP-based mutation.
-- Multi-metric evaluation (length/keyword heuristic + mock LLM judge) with composite scoring.
-- JSONL persistent store (restartable) plus in-memory store.
-- Simple local agent & mock agents for testing.
-- Lightweight character n-gram embedding + diversity scoring.
-- High-level `ExperimentConfig` facade for rapid LLM agent benchmarking, prompt engineering experiments, and AI planning research.
-- Built-in support for OpenAI, Anthropic, Gemini, and Deepseek models via `litellm`, plus offline dry-run mode for reproducible tests.
-## Real LLM Evaluation (Optional)
-Per-model evaluators built on `litellm` backend:
-- `OpenAILitellmEvaluator`
-- `AnthropicLitellmEvaluator`
-- `GeminiLitellmEvaluator`
-Plus ensemble: `MultiModelLitellmEvaluator` to average metrics across models.
+## 功能特性
 
-Set any provider key (examples):
-```bash
-export OPENAI_API_KEY=sk-...
-export ANTHROPIC_API_KEY=anthropic-...
-export GOOGLE_API_KEY=AIza...
-```
+### 核心功能
+- **异步编排器**：具有超时 + 重试和指数退避的智能编排
+- **可插拔策略**：选择（Top-K、多样性感知）、基于DEAP的变异策略
+- **多指标评估**：长度/关键词启发式 + 模拟LLM判断，具有复合评分
+- **持久存储**：JSONL持久存储（可重启）加上内存存储
+- **嵌入系统**：轻量级字符n-gram嵌入 + 多样性评分
 
-Python usage:
-```python
-from fm_agent import (
-  OpenAILitellmEvaluator,
-  AnthropicLitellmEvaluator,
-  MultiModelLitellmEvaluator,
-  CompositeEvaluator,
-  LengthKeywordEvaluator,
-)
+### LLM集成
+- **多模型支持**：通过`litellm`内置支持OpenAI、Anthropic、Gemini和Deepseek模型
+- **离线模式**：干运行模式用于可重现测试，无需API密钥
+- **多后端代理**：支持多种模型提供商的智能路由和负载均衡
 
-ensemble = MultiModelLitellmEvaluator([
-  OpenAILitellmEvaluator(model="gpt-4o-mini"),
-  AnthropicLitellmEvaluator(model="claude-3-haiku-20240307"),
-])
-evaluator = CompositeEvaluator([
-  LengthKeywordEvaluator(keywords=["plan", "risk"]),
-  ensemble,
-])
-```
+### 多代理系统 🆕
+- **SWE-Bench优化**：专门为GitHub问题解决优化的多代理架构
+- **Supervisor协调**：智能协调problem_decoder、solution_mapper、problem_solver等角色
+- **MAM工作流**：统一的Multi-Agent Manager方法
+- **对话管理**：增强的多轮对话和上下文跟踪
 
-Offline fallback: if keys missing or `dry_run=True`, each evaluator returns deterministic heuristic scores.
-## Quick Start
+### 工具系统 🆕
+- **丰富工具集**：40+个专业工具覆盖文件操作、代码分析、shell命令等
+- **安全审计**：Shell命令安全验证和路径保护
+- **插件架构**：可扩展的插件系统支持自定义工具
+- **容器支持**：Docker环境下的安全工具执行
+
+### 开发者知识系统 🆕
+- **问题分析**：结构化的bug报告和补丁分析
+- **知识提炼**：从历史问题中提取可重用知识
+- **案例库**：持久化的问题-解决方案知识库
+- **指导问题**：智能生成问题解决指导
+
+## 评估器系统
+
+### 基础评估器
+- **`LengthKeywordEvaluator`**：基于长度和关键词的启发式评估
+- **`MockLLMJudgeEvaluator`**：模拟LLM判断的评估器
+- **`CompositeEvaluator`**：组合多个评估器的复合评估
+
+### LLM评估器
+- **`OpenAILitellmEvaluator`**：OpenAI模型评估器
+- **`AnthropicLitellmEvaluator`**：Anthropic模型评估器
+- **`GeminiLitellmEvaluator`**：Gemini模型评估器
+- **`DeepseekLitellmEvaluator`**：Deepseek模型评估器
+- **`MultiModelLitellmEvaluator`**：多模型平均评估器
+
+## 快速开始
 ```bash
 pip install -r requirements.txt
 python -m fm_agent.cli --rounds 2 --print-best --verbose
 ```
 
-## Real LLM Generation (Agents)
-Per-provider generation agents (using litellm backend):
-- `OpenAILlmGeneratingAgent`
-- `AnthropicLlmGeneratingAgent`
-- `GeminiLlmGeneratingAgent`
- - `DeepseekLitellmGeneratingAgent`
+## 可用代理
 
-### Provider Auto-Detection
-If only `DEEPSEEK_API_KEY` is set the examples and `main.py` will use Deepseek models (default `deepseek-chat`).
-If `OPENAI_API_KEY` is present (and Deepseek absent) OpenAI will be used. You can force a provider by setting the desired API key and leaving the other unset.
-Evaluation layer mirrors this with `DeepseekLitellmEvaluator` / `OpenAILitellmEvaluator`.
+### 基础代理
+- **`SimpleLocalAgent`**：简单的本地代理，用于演示和测试
+- **`LitellmBaseGeneratingAgent`**：基础litellm生成代理
 
-### Deepseek Generation
-Add your `DEEPSEEK_API_KEY` to a `.env` file (see `.env.example`). Then:
+### LLM生成代理
+- **`OpenAILlmGeneratingAgent`**：OpenAI GPT模型代理
+- **`AnthropicLlmGeneratingAgent`**：Anthropic Claude模型代理
+- **`GeminiLlmGeneratingAgent`**：Google Gemini模型代理
+- **`DeepseekLitellmGeneratingAgent`**：Deepseek模型代理
+
+### 多模型代理
+- **`MultiBackendAgent`**：多模型后端代理，支持负载均衡和模型选择
+
+### 多代理系统 🆕
+- **`MultiAgentManager`**：通用多代理协调器
+- **`SWEBenchAgent`**：SWE-Bench优化的GitHub问题解决代理
+
+### 提供商自动检测
+如果只设置了`DEEPSEEK_API_KEY`，示例和`main.py`将使用Deepseek模型（默认`deepseek-chat`）。
+如果存在`OPENAI_API_KEY`（且Deepseek不存在），将使用OpenAI。您可以通过设置所需API密钥并保持其他未设置来强制提供商。
+评估层通过`DeepseekLitellmEvaluator` / `OpenAILitellmEvaluator`镜像这一点。
+
+### Deepseek生成
+将您的`DEEPSEEK_API_KEY`添加到`.env`文件（参见`.env.example`）。然后：
 
 ```python
 import asyncio, dotenv
@@ -84,7 +98,7 @@ async def run():
 asyncio.run(run())
 ```
 
-Example usage:
+示例用法：
 ```python
 from fm_agent import (
   OpenAILlmGeneratingAgent,
@@ -123,7 +137,117 @@ async def run():
 asyncio.run(run())
 ```
 
-## YAML Config Example
+## 🆕 多代理系统
+
+FM-Agent支持先进的SWE-Bench优化的多代理架构，用于复杂GitHub问题解决和代码任务。
+
+### 核心代理
+
+#### SWEBenchAgent
+专门为SWE-Bench任务优化的代理，具有增强的上下文处理和多轮对话管理。
+
+**特性：**
+- Supervisor工作流协调
+- MAM (Multi-Agent Manager) 架构支持
+- 增强的上下文预处理
+- 代码块提取和分析
+- 对话历史跟踪
+
+```python
+from fm_agent import SWEBenchAgent, AgentTaskSpec
+
+agent = SWEBenchAgent(
+    name="swe-agent",
+    model="gpt-4o",
+    agent_type="supervisor",  # 或 "mam"
+    temperatures=(0.1,),
+    max_tokens=4096,
+    dry_run=False
+)
+
+task = AgentTaskSpec(
+    task_id="issue-123",
+    objective="修复calculator.py中的除零错误...",
+    context={
+        "repo_name": "my-repo",
+        "issue_number": 123,
+        "repo_root": "./",
+        "test_files": ["test_calculator.py"],
+        "relevant_files": ["calculator.py"]
+    }
+)
+
+result = await agent.run(task)
+```
+
+#### MultiAgentManager
+通用多代理协调器，可以编排多个专门代理。
+
+**特性：**
+- 灵活的代理角色配置
+- 对话状态管理
+- 错误处理和重试机制
+- 结果聚合和后处理
+
+### 代理架构
+
+#### Supervisor工作流
+1. **Supervisor**: 协调整个流程，决定调用哪个专门代理
+2. **Problem Decoder**: 分析问题并生成问题陈述
+3. **Solution Mapper**: 规划代码变更和解决方案策略
+4. **Problem Solver**: 执行规划的变更
+5. **Reviewer**: 验证实现的解决方案
+
+#### MAM工作流
+统一的将所有角色组合在一个协调系统中的多代理方法，适合复杂的问题解决任务。
+
+### 测试和验证
+```bash
+# 测试多代理系统
+python test_multi_agent_system.py
+
+# 测试所有prompt
+python test_all_prompts.py
+
+# 查看prompt使用示例
+python example_prompt_usage.py
+```
+
+有关详细文档，请参见[`docs/MULTI_AGENT_SYSTEM.md`](docs/MULTI_AGENT_SYSTEM.md)。
+
+## 🆕 完整Prompt系统
+
+FM-Agent提供完整的prompt系统，包含13个专门设计的prompt，支持各种AI任务场景。
+
+### 多代理Prompt (6个)
+- `ISSUE_RESOLVE_SUPERVISOR_SYSTEM_PROMPT`: 协调多代理工作流
+- `SWE_PROBLEM_DECODER_SYSTEM_PROMPT_V11`: SWE-Bench优化的高级问题分析
+- `ISSUE_RESOLVE_SOLUTION_MAPPER_SYSTEM_PROMPT`: 解决方案规划
+- `ISSUE_RESOLVE_PROBLEM_SOLVER_SYSTEM_PROMPT`: 代码实现
+- `ISSUE_RESOLVE_REVIEWER_SYSTEM_PROMPT`: 解决方案验证
+- `ISSUE_RESOLVE_MAM_SYSTEM_PROMPT`: 统一多代理方法
+
+### 上下文管理Prompt (1个)
+- `RELEVANT_FILE_EXPLANATION_SYSTEM_PROMPT`: 解释搜索词相关性 (Template)
+
+### 代理Prompt (1个)
+- `TRAE_AGENT_SYSTEM_PROMPT`: 专家AI软件工程代理
+
+### 开发者知识Prompt (5个)
+- `DEV_KNOWLEDGE_ANALYSIS_SYSTEM_PROMPT`: 问题和补丁分析
+- `DEV_KNOWLEDGE_ANALYSIS_USER_PROMPT`: 详细错误报告分析
+- `DEV_KNOWLEDGE_SUMMARY_SYSTEM_PROMPT`: 知识提炼
+- `DEV_KNOWLEDGE_SUMMARY_USER_PROMPT`: 综合问题总结生成
+- `GUIDING_QUESTIONS_PROMPT`: 阶段指导问题提取
+
+所有prompt都可以通过以下方式导入：
+```python
+from fm_agent.prompt import *  # 导入所有prompt
+# 或
+from fm_agent.prompt import TRAE_AGENT_SYSTEM_PROMPT, DEV_KNOWLEDGE_ANALYSIS_USER_PROMPT  # 导入特定prompt
+```
+
+## YAML配置示例
 ```yaml
 objective: "Draft a roadmap for scaling the system"
 selection:
@@ -141,46 +265,218 @@ mutation:
 rounds: 3
 parent_pool_size: 2
 ```
-Run with:
+使用以下命令运行：
 ```bash
 python -m fm_agent.cli --config config.yaml --print-best
 ```
 
-## Architecture Overview
-- `FmOrchestrator`: coordinates agent executions, applies selection and mutation each round.
-- `SelectionStrategy`: chooses parents (TopK, DiversityAwareTopK). Easy to extend.
-- `MutationStrategy`: produces new `AgentTaskSpec` objects (currently DEAP bitstring engine).
-- `Evaluator`: returns `EvaluatorResult` with primary score + metrics dict.
-- `JsonlCandidateStore`: append-only JSONL persistence; can reload on restart.
-- `embedding.py`: n-gram vector + simple diversity scoring used by diversity selection.
+## 架构概述
 
-## Technical Report Alignment
-For deeper background on the system design, see
-[`docs/FMAgent_TechReport(1).pdf`](docs/FMAgent_TechReport(1).pdf). The report walks through the
-evolutionary loop, evaluation stack, and observability model that this repository implements, and it
-remains the canonical reference for architectural decisions.
+### 核心组件
+- **`FmOrchestrator`**：协调代理执行，每轮应用选择和变异策略
+- **`GenericAgent`**：统一的代理接口协议
+- **`AgentTaskSpec`**：任务规范数据结构
+- **`Candidate`**：候选解决方案数据结构
 
-## Extending
-1. Implement a new evaluator: subclass `Evaluator` or supply an object with `evaluate(candidate)` returning `EvaluatorResult`.
-2. Add a mutation strategy: implement `mutate(parents, round_id) -> list[AgentTaskSpec]`.
-3. Create a richer agent: follow `GenericAgent` protocol (async `run`).
-4. Plug into CLI: expose via config fields or custom wrapper.
+### 存储系统
+- **`InMemoryCandidateStore`**：内存存储，用于快速原型
+- **`JsonlCandidateStore`**：JSONL持久存储，支持重启恢复
 
-## Testing
-```bash
-pytest -q
+### 策略系统
+- **`SelectionStrategy`**：选择父代（TopK, DiversityAwareTopK, RoundRobinSelection）
+- **`MutationStrategy`**：产生新的AgentTaskSpec对象（DEAP位串引擎）
+- **`Evaluator`**：返回EvaluatorResult的评估接口
+
+### 嵌入系统
+- **`char_ngram_embedding`**：轻量级字符n-gram嵌入
+- **多样性评分**：基于嵌入的候选多样性计算
+
+### 工具系统 🆕
+- **40+专业工具**：覆盖文件操作、代码分析、shell命令等
+- **插件架构**：可扩展的插件系统
+- **安全审计**：Shell命令和路径安全验证
+- **容器支持**：Docker环境下的工具执行
+
+## 技术文档
+
+### 核心文档
+- [**技术报告**](docs/FMAgent_TechReport(1).pdf)：系统设计和架构规范
+- [**问题处理流程**](docs/problem_handling_flow.md)：端到端问题解决流程
+- [**接口设计**](docs/FM_AGENT_INTERFACE_DESIGN.md)：API接口规范
+
+### 多代理系统 🆕
+- [**多代理系统详解**](docs/MULTI_AGENT_SYSTEM.md)：多代理架构和使用指南
+- [**Trae Agent流程**](docs/TRAE_AGENT_FLOW.md)：参考的单代理流程设计
+
+### 工具系统 🆕
+- [**工具目录**](docs/TOOLS_CATALOG.md)：完整工具列表和使用说明
+- [**独立工具**](docs/STANDALONE_TOOLS.md)：独立运行的工具说明
+- [**查询接口设计**](docs/QUERY_INTERFACE_DESIGN.md)：查询接口规范
+
+### 其他文档
+- [**MCP集成**](docs/MULTI_BACKEND_README.md)：多后端集成说明
+
+## 工具系统详解 🆕
+
+FM-Agent实现了完整的工具生态系统，支持各种开发和分析任务。
+
+### 核心工具分类
+
+#### 文件和编辑工具
+- **`edit_tool.py`**：通用文件编辑工具
+- **`json_edit_tool.py`**：JSON文件编辑工具
+- **`file_view_tool.py`**：文件查看工具
+- **`view_directory_tool.py`**：目录浏览工具
+
+#### Shell和系统工具
+- **`bash_tool.py`**：Bash命令执行工具
+- **`shell_cmd_tool.py`**：Shell命令工具
+- **`unified_shell_tool.py`**：统一Shell工具接口
+- **`shell_security.py`**：Shell安全审计
+
+#### 代码分析工具
+- **`python_structure_tool.py`**：Python代码结构分析
+- **`search_tool.py`**：代码搜索工具
+- **`git_tools_tool.py`**：Git操作工具
+
+#### 知识和向量工具
+- **`vector_tool.py`**：向量搜索和存储
+- **`case_tool.py`**：案例知识库工具
+- **`ckg_tool.py`**：代码知识图谱工具
+- **`dev_knowledge_tool.py`**：开发者知识工具
+
+#### 工作流工具
+- **`sequential_thinking_tool.py`**：顺序思考工具
+- **`task_done_tool.py`**：任务完成工具
+- **`patch_workflow.py`**：补丁工作流工具
+
+### 架构特性
+
+#### 插件系统
 ```
-Key tests:
-- `test_store_jsonl.py`: persistence round-trip.
-- `test_retry_orchestrator.py`: retry logic success after synthetic failure.
-- `test_fm_agent.py`: core functions & DEAP mutation.
+fm_agent/tools/plugins/
+├── base.py           # 插件基类
+├── history.py        # 历史记录插件
+├── lint.py          # 代码检查插件
+└── security.py      # 安全插件
+```
 
-## Future Work
-- Real LLM judge integration (OpenAI / Anthropic / Gemini).
-- Advanced diversity metrics (semantic embeddings).
-- Parallel / distributed execution (Ray backend).
-- Metrics & tracing (Prometheus / OpenTelemetry).
-- Multi-objective optimization & Pareto fronts.
+#### 安全特性
+- **命令黑名单**：防止危险Shell命令执行
+- **路径验证**：确保文件操作安全
+- **审计日志**：完整的操作记录
 
-## License
-Licensed under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+#### 持久化存储
+- **SQLite数据库**：CKG和案例库持久化
+- **向量数据库**：ChromaDB集成
+- **JSON存储**：配置文件和元数据
+
+### 使用示例
+
+#### 基本工具使用
+```python
+from fm_agent.tools.edit_tool import EditTool
+
+editor = EditTool()
+result = await editor.execute("replace", {
+    "file_path": "example.py",
+    "old_string": "old_code",
+    "new_string": "new_code"
+})
+```
+
+#### 插件系统
+```python
+from fm_agent.tools.plugins import HistoryPlugin, LintPlugin
+
+# 使用插件增强工具
+editor = EditTool()
+editor.add_plugin(HistoryPlugin())
+editor.add_plugin(LintPlugin())
+```
+
+#### 安全Shell执行
+```python
+from fm_agent.tools.unified_shell_tool import UnifiedShellTool
+
+shell = UnifiedShellTool()
+result = await shell.execute("ls -la")  # 安全的命令执行
+```
+
+### 工具开发
+
+创建新工具的步骤：
+1. 继承 `BaseTool` 类
+2. 实现 `execute()` 方法
+3. 定义工具参数schema
+4. 添加到工具注册表
+
+```python
+from fm_agent.tools.base import BaseTool
+
+class MyCustomTool(BaseTool):
+    def get_name(self) -> str:
+        return "my_custom_tool"
+    
+    async def execute(self, arguments: dict) -> dict:
+        # 实现工具逻辑
+        return {"result": "success"}
+```
+
+## 测试
+
+### 核心测试
+```bash
+# 运行所有测试
+pytest -q
+
+# 详细测试输出
+pytest -v
+
+# 带覆盖率测试
+pytest --cov=fm_agent
+```
+
+### 专项测试
+```bash
+# 多代理系统测试
+python test_multi_agent_system.py
+
+# Prompt系统测试
+python test_all_prompts.py
+
+# Prompt使用示例
+python example_prompt_usage.py
+```
+
+### 关键测试用例
+- **`test_store_jsonl.py`**：持久性存储往返测试
+- **`test_retry_orchestrator.py`**：重试逻辑测试
+- **`test_fm_agent.py`**：核心功能测试
+- **`test_multi_agent_system.py`**：多代理系统集成测试
+- **`test_all_prompts.py`**：Prompt系统验证测试
+
+## 路线图
+
+### 已完成 ✅
+- **多代理系统**：SWE-Bench优化的多代理架构
+- **完整Prompt系统**：13个专门设计的prompt
+- **工具生态系统**：40+专业工具和插件架构
+- **安全特性**：Shell审计和路径验证
+- **持久化存储**：多种存储后端支持
+- **开发者知识系统**：问题分析和知识提炼
+
+### 进行中 🚧
+- **性能优化**：Token成本控制和上下文管理
+- **监控系统**：指标收集和可视化
+- **扩展集成**：更多LLM提供商支持
+
+### 计划中 📋
+- **分布式执行**：Ray后端支持并行处理
+- **高级评估**：语义嵌入和多目标优化
+- **Web界面**：用户友好的管理界面
+- **插件市场**：社区贡献的工具和代理
+- **企业特性**：权限控制和审计日志
+
+## 许可证
+根据[Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0)许可。
