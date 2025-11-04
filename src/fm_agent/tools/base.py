@@ -8,7 +8,7 @@ import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import TypeAlias, override
+from typing import TypeAlias, override, List
 
 ParamSchemaValue: TypeAlias = str | list[str] | bool | dict[str, object]
 Property: TypeAlias = dict[str, ParamSchemaValue]
@@ -283,3 +283,105 @@ class ToolExecutor:
     async def sequential_tool_call(self, tool_calls: list[ToolCall]) -> list[ToolResult]:
         """Execute tool calls in sequential"""
         return [await self.execute_tool_call(call) for call in tool_calls]
+
+
+class ToolCallParser:
+    """Parser for extracting tool calls from LLM responses."""
+
+    @staticmethod
+    def parse_tool_calls(response: str) -> List[ToolCall]:
+        """Parse tool calls from LLM response.
+
+        Supports multiple formats:
+        1. JSON format: {"tool": "name", "arguments": {...}}
+        2. Function call format: tool_name(arg1="value1", arg2="value2")
+        3. XML format: <tool_call><name>tool_name</name><arguments>...</arguments></tool_call>
+        """
+        tool_calls = []
+
+        # Try JSON format first
+        try:
+            # Look for JSON objects in the response
+            import json
+            import re
+
+            # Find all JSON-like objects
+            json_pattern = r'\{[^{}]*\{[^{}]*\}[^{}]*\}|\{[^{}]*\}'
+            json_matches = re.findall(json_pattern, response)
+
+            for match in json_matches:
+                try:
+                    data = json.loads(match)
+                    if isinstance(data, dict) and 'tool' in data:
+                        tool_calls.append(ToolCall(
+                            name=data['tool'],
+                            arguments=data.get('arguments', {}),
+                            call_id=data.get('call_id', f"call_{len(tool_calls)}")
+                        ))
+                except json.JSONDecodeError:
+                    continue
+
+        except Exception:
+            pass
+
+        # Try function call format
+        if not tool_calls:
+            try:
+                # Pattern: tool_name(arg1="value1", arg2="value2")
+                func_pattern = r'(\w+)\s*\(([^)]*)\)'
+                func_matches = re.findall(func_pattern, response)
+
+                for func_name, args_str in func_matches:
+                    if func_name in ['print', 'str', 'int', 'len']:  # Skip Python builtins
+                        continue
+
+                    # Parse arguments
+                    args = {}
+                    if args_str.strip():
+                        # Simple argument parsing: arg1="value1", arg2="value2"
+                        arg_pairs = [arg.strip() for arg in args_str.split(',')]
+                        for pair in arg_pairs:
+                            if '=' in pair:
+                                key, value = pair.split('=', 1)
+                                key = key.strip()
+                                value = value.strip()
+                                # Remove quotes
+                                if value.startswith('"') and value.endswith('"'):
+                                    value = value[1:-1]
+                                elif value.startswith("'") and value.endswith("'"):
+                                    value = value[1:-1]
+                                args[key] = value
+
+                    tool_calls.append(ToolCall(
+                        name=func_name,
+                        arguments=args,
+                        call_id=f"call_{len(tool_calls)}"
+                    ))
+
+            except Exception:
+                pass
+
+        # Try XML format
+        if not tool_calls:
+            try:
+                # Pattern: <tool_call><name>tool_name</name><arguments>...</arguments></tool_call>
+                xml_pattern = r'<tool_call>.*?<name>(.*?)</name>.*?<arguments>(.*?)</arguments>.*?</tool_call>'
+                xml_matches = re.findall(xml_pattern, response, re.DOTALL)
+
+                for name, args_xml in xml_matches:
+                    # Simple XML parsing for arguments
+                    arg_pattern = r'<(\w+)>(.*?)</\1>'
+                    arg_matches = re.findall(arg_pattern, args_xml)
+
+                    args = {key: value for key, value in arg_matches}
+
+                    tool_calls.append(ToolCall(
+                        name=name.strip(),
+                        arguments=args,
+                        call_id=f"call_{len(tool_calls)}"
+                    ))
+
+            except Exception:
+                pass
+
+        return tool_calls

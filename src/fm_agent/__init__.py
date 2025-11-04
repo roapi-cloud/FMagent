@@ -12,6 +12,7 @@ from .llm_agent import (
     MultiBackendAgent,
     MultiAgentManager,
     SWEBenchAgent,
+    ReActAgent,
 )
 from .orchestrator import FmOrchestrator
 from .store import InMemoryCandidateStore
@@ -56,6 +57,7 @@ __all__ = [
     "MultiBackendAgent",
     "MultiAgentManager",
     "SWEBenchAgent",
+    "ReActAgent",
     "FmOrchestrator",
     # Stores
     "InMemoryCandidateStore",

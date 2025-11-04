@@ -3,7 +3,7 @@
 
 """Tools module for FM Agent."""
 
-from .base import Tool, ToolCall, ToolExecutor, ToolResult
+from .base import Tool, ToolCall, ToolExecutor, ToolResult, ToolCallParser
 from .bash_tool import BashTool
 from .edit_tool import TextEditorTool
 from .json_edit_tool import JSONEditTool
@@ -29,6 +29,7 @@ __all__ = [
     "ToolResult",
     "ToolCall",
     "ToolExecutor",
+    "ToolCallParser",
     "BashTool",
     "TextEditorTool",
     "JSONEditTool",

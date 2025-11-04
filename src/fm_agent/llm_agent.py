@@ -12,9 +12,11 @@ from typing import List, Sequence
 import re
 import json
 import os
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
-from .models import AgentRunResult, AgentTaskSpec, Candidate
+from .tools import ToolExecutor, ToolCallParser, tools_registry
 from .interfaces import GenericAgent, ExecutionError
+from .models import AgentRunResult, AgentTaskSpec, Candidate
 from .utils.config import ModelConfig
 
 try:  # pragma: no cover - optional dependency
@@ -32,6 +34,15 @@ SYSTEM_PROMPT = "You are an autonomous planning assistant. Improve or expand the
 
 def _sanitize(text: str) -> str:
     return text.strip()
+
+
+# Retry decorator for LLM calls
+_llm_retry = retry(
+    stop=stop_after_attempt(3),  # Retry up to 3 times
+    wait=wait_exponential(multiplier=1, min=1, max=10),  # Exponential backoff: 1, 2, 4, 8, 10 seconds
+    retry=retry_if_exception_type(Exception),  # Retry on any exception
+    reraise=True  # Re-raise the last exception if all retries fail
+)
 
 
 @dataclass(slots=True)
@@ -126,7 +137,9 @@ class LitellmBaseGeneratingAgent(GenericAgent):
                 # Some litellm versions require custom provider hint
                 if hasattr(litellm, "completion"):
                     params["custom_llm_provider"] = "deepseek"
-        completion = litellm.completion(**params)
+        
+        # Call litellm with retry
+        completion = _llm_retry(litellm.completion)(**params)
         choice = completion.get("choices", [{}])[0]
         msg = choice.get("message", {})
         content = msg.get("content", "") or choice.get("text", "")
@@ -169,18 +182,18 @@ class LitellmBaseGeneratingAgent(GenericAgent):
 
 
 class OpenAILitellmGeneratingAgent(LitellmBaseGeneratingAgent):
-    def __init__(self, model: str = "gpt-4o-mini", temperatures: Sequence[float] = (0.2,), dry_run: bool = False):
-        super().__init__(name="openai-gen", model=model, temperatures=temperatures, dry_run=dry_run)
+    def __init__(self, name: str = "openai-gen", model: str = "gpt-4o-mini", temperatures: Sequence[float] = (0.2,), dry_run: bool = False):
+        super().__init__(name=name, model=model, temperatures=temperatures, dry_run=dry_run)
 
 
 class AnthropicLitellmGeneratingAgent(LitellmBaseGeneratingAgent):
-    def __init__(self, model: str = "claude-3-haiku-20240307", temperatures: Sequence[float] = (0.2,), dry_run: bool = False):
-        super().__init__(name="anthropic-gen", model=model, temperatures=temperatures, dry_run=dry_run)
+    def __init__(self, name: str = "anthropic-gen", model: str = "claude-3-haiku-20240307", temperatures: Sequence[float] = (0.2,), dry_run: bool = False):
+        super().__init__(name=name, model=model, temperatures=temperatures, dry_run=dry_run)
 
 
 class GeminiLitellmGeneratingAgent(LitellmBaseGeneratingAgent):
-    def __init__(self, model: str = "gemini-1.5-flash", temperatures: Sequence[float] = (0.2,), dry_run: bool = False):
-        super().__init__(name="gemini-gen", model=model, temperatures=temperatures, dry_run=dry_run)
+    def __init__(self, name: str = "gemini-gen", model: str = "gemini-1.5-flash", temperatures: Sequence[float] = (0.2,), dry_run: bool = False):
+        super().__init__(name=name, model=model, temperatures=temperatures, dry_run=dry_run)
 
 
 class DeepseekLitellmGeneratingAgent(LitellmBaseGeneratingAgent):
@@ -189,8 +202,8 @@ class DeepseekLitellmGeneratingAgent(LitellmBaseGeneratingAgent):
     Use models like "deepseek-chat" or "deepseek-coder". Requires DEEPSEEK_API_KEY in environment.
     """
 
-    def __init__(self, model: str = "deepseek-chat", temperatures: Sequence[float] = (0.2,), dry_run: bool = False):
-        super().__init__(name="deepseek-gen", model=model, temperatures=temperatures, dry_run=dry_run)
+    def __init__(self, name: str = "deepseek-gen", model: str = "deepseek-chat", temperatures: Sequence[float] = (0.2,), dry_run: bool = False):
+        super().__init__(name=name, model=model, temperatures=temperatures, dry_run=dry_run)
 
 
 @dataclass(slots=True)
@@ -486,7 +499,8 @@ Current instruction: {context}
             return f"[dry-run] {agent_role} response for: {task.objective[:100]}..."
 
         try:
-            response = litellm.completion(
+            # Call litellm with retry
+            response = _llm_retry(litellm.completion)(
                 model=self.model,
                 messages=messages,
                 temperature=self.temperatures[0],
@@ -643,6 +657,209 @@ class SWEBenchAgent(MultiAgentManager):
         return result
 
 
+@dataclass(slots=True)
+class ReActAgent(GenericAgent):
+    """ReAct agent that can execute tools based on LLM responses."""
+
+    name: str
+    model: str
+    temperatures: Sequence[float] = (0.2,)
+    max_tokens: int = 4096
+    dry_run: bool = False
+    max_steps: int = 10
+
+    def __post_init__(self):
+        # Initialize tools from registry
+        tools = []
+        for tool_name, tool_class in tools_registry.items():
+            try:
+                tools.append(tool_class())
+            except Exception as e:
+                # Skip tools that can't be initialized
+                continue
+
+        self.tool_executor = ToolExecutor(tools)
+        self.conversation_history = []
+
+    async def warmup(self) -> None:
+        return
+
+    async def shutdown(self) -> None:
+        return
+
+    def supports_batch(self) -> bool:
+        return False
+
+    async def run(self, task: AgentTaskSpec) -> AgentRunResult:
+        start = time.perf_counter()
+
+        try:
+            result = await self._run_react_loop(task)
+            elapsed = time.perf_counter() - start
+            result.stats["total_time"] = elapsed
+            return result
+
+        except Exception as exc:
+            elapsed = time.perf_counter() - start
+            return AgentRunResult(
+                task_id=task.task_id,
+                candidates=[],
+                success=False,
+                error=str(exc),
+                stats={"total_time": elapsed}
+            )
+
+    async def _run_react_loop(self, task: AgentTaskSpec) -> AgentRunResult:
+        """Run the ReAct loop: Think → Act → Observe → Repeat."""
+        self.conversation_history = []
+
+        for step in range(self.max_steps):
+            # Generate response with tool access
+            response = await self._generate_with_tools(task, step)
+
+            # Parse tool calls from response
+            tool_calls = ToolCallParser.parse_tool_calls(response)
+
+            if not tool_calls:
+                # No more tool calls, return final response
+                return AgentRunResult(
+                    task_id=task.task_id,
+                    candidates=[self._create_candidate(task, response)],
+                    success=True,
+                    stats={"steps": step + 1, "tool_calls": 0}
+                )
+
+            # Execute tools and collect results
+            tool_results = []
+            for tool_call in tool_calls:
+                try:
+                    result = await self.tool_executor.execute_tool(tool_call)
+                    tool_results.append(f"Tool {tool_call.name} result: {result}")
+                except Exception as exc:
+                    tool_results.append(f"Tool {tool_call.name} error: {str(exc)}")
+
+            # Add tool results to conversation history
+            observation = "\n".join(tool_results)
+            self.conversation_history.append({
+                "role": "assistant",
+                "content": response
+            })
+            self.conversation_history.append({
+                "role": "system",
+                "content": f"Tool execution results:\n{observation}"
+            })
+
+        # Max steps reached
+        final_response = "Maximum steps reached. Task may be incomplete."
+        return AgentRunResult(
+            task_id=task.task_id,
+            candidates=[self._create_candidate(task, final_response)],
+            success=False,
+            error="Maximum steps exceeded",
+            stats={"steps": self.max_steps, "tool_calls": len(tool_calls) if 'tool_calls' in locals() else 0}
+        )
+
+    async def _generate_with_tools(self, task: AgentTaskSpec, step: int) -> str:
+        """Generate response with access to tools."""
+        if self.dry_run or litellm is None:
+            return f"[dry-run step {step}] Would generate response with tool access for: {task.objective[:100]}..."
+
+        # Build system prompt with tool descriptions
+        system_prompt = self._build_tool_system_prompt()
+
+        # Build conversation messages
+        messages = [{"role": "system", "content": system_prompt}]
+
+        # Add conversation history
+        messages.extend(self.conversation_history)
+
+        # Add current task
+        task_context = f"""
+Task: {task.objective}
+Context: {json.dumps(task.context, ensure_ascii=False)}
+Step: {step + 1}/{self.max_steps}
+
+Please think step by step and use tools if needed to complete this task.
+"""
+
+        messages.append({"role": "user", "content": task_context})
+
+        # Generate response
+        try:
+            # Call litellm with retry
+            completion = _llm_retry(litellm.completion)(
+                model=self.model,
+                messages=messages,
+                temperature=self.temperatures[0],
+                max_tokens=self.max_tokens,
+            )
+            response = completion.choices[0].message.content.strip()
+            return response
+        except Exception as exc:
+            raise ExecutionError(f"Failed to generate response: {exc}")
+
+    def _build_tool_system_prompt(self) -> str:
+        """Build system prompt that includes available tools."""
+        tool_descriptions = []
+        for tool_name, tool_class in tools_registry.items():
+            try:
+                # Get tool description from class docstring or name
+                description = getattr(tool_class, '__doc__', f'Tool: {tool_name}')
+                if description:
+                    description = description.strip().split('\n')[0]  # First line only
+                else:
+                    description = f'Tool: {tool_name}'
+
+                # Get parameters if available
+                if hasattr(tool_class, 'parameters'):
+                    params = tool_class.parameters
+                    param_desc = []
+                    if 'properties' in params:
+                        for param_name, param_info in params['properties'].items():
+                            param_type = param_info.get('type', 'unknown')
+                            param_desc = param_info.get('description', '')
+                            param_desc.append(f"  - {param_name} ({param_type}): {param_desc}")
+                    if param_desc:
+                        description += "\nParameters:\n" + "\n".join(param_desc)
+
+                tool_descriptions.append(f"- {tool_name}: {description}")
+            except Exception:
+                tool_descriptions.append(f"- {tool_name}: Tool for {tool_name}")
+
+        tools_section = "\n".join(tool_descriptions)
+
+        return f"""You are an autonomous AI assistant that can use tools to help complete tasks.
+
+Available tools:
+{tools_section}
+
+To use a tool, respond with a tool call in one of these formats:
+1. JSON format: {{"tool": "tool_name", "arguments": {{"param1": "value1", "param2": "value2"}}}}
+2. Function call format: tool_name(param1="value1", param2="value2")
+3. XML format: <tool_call name="tool_name"><param1>value1</param1><param2>value2</param2></tool_call>
+
+After receiving tool results, continue working on the task. When finished, provide your final answer without tool calls.
+
+Think step by step and use tools strategically to gather information and perform actions."""
+
+    def _create_candidate(self, task: AgentTaskSpec, response: str) -> Candidate:
+        """Create a candidate from agent response."""
+        return Candidate(
+            id=uuid.uuid4().hex,
+            content=response,
+            metadata={
+                "agent": self.name,
+                "model": self.model,
+                "agent_type": "react",
+                "conversation_history": self.conversation_history,
+                "objective": task.objective,
+                "tool_enabled": True,
+            },
+            parent_id=task.context.get("parent_id"),
+            lineage=list(task.context.get("lineage", [])),
+        )
+
+
 __all__ = [
     "LitellmBaseGeneratingAgent",
     "OpenAILitellmGeneratingAgent",
@@ -652,5 +869,6 @@ __all__ = [
     "MultiBackendAgent",
     "MultiAgentManager",
     "SWEBenchAgent",
+    "ReActAgent",
 ]
 

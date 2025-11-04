@@ -19,6 +19,7 @@ pyyaml>=6.0.2
 textual>=0.50.0
 pyinstaller==6.15.0
 litellm>=1.60.0
+tenacity>=8.0.0
 
 # Optional dependencies - testing
 pytest>=8.0.0

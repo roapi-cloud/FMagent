@@ -54,6 +54,265 @@ pip install -r requirements.txt
 python -m fm_agent.cli --rounds 2 --print-best --verbose
 ```
 
+## 🆕 FM Agent CLI - 交互式编码助手
+
+像Claude Code或OpenHands一样，FM Agent CLI提供交互式的命令行编码助手。
+
+### 安装和启动
+
+#### 方法1：直接运行（推荐）
+```bash
+# 克隆仓库
+git clone https://github.com/roapi-cloud/FMagent.git
+cd FMagent
+
+# 安装依赖
+pip install -r requirements.txt
+
+# 启动CLI
+python fm_agent_cli.py
+```
+
+#### 方法2：安装后运行
+```bash
+# 安装CLI
+pip install -e .
+
+# 启动CLI
+fm-agent
+# 或
+fmagent
+```
+
+### CLI功能特性
+
+- **🤖 多智能体支持**：集成SWE-Bench优化代理和通用多代理管理器
+- **🛠️ 完整工具集成**：40+专业工具支持文件操作、代码分析、Shell命令等
+- **💬 交互式对话**：自然语言任务描述，智能代码生成和修改
+- **🔒 安全执行**：Shell命令审计和文件路径安全验证
+- **📁 项目感知**：自动检测Git仓库和工作目录上下文
+
+### 基本用法
+
+#### 交互模式
+```bash
+python fm_agent_cli.py
+```
+
+启动后，你可以：
+- 直接输入编码任务："Fix the bug in calculator.py"
+- 使用命令：`cd <path>`, `pwd`, `ls`, `help`
+- 输入`exit`或`quit`退出
+
+#### 单任务模式
+```bash
+python fm_agent_cli.py --task "Add error handling to the login function"
+```
+
+#### 高级配置
+```bash
+# 使用不同的模型提供商（默认使用deepseek）
+python fm_agent_cli.py --model-provider anthropic --model claude-3-5-sonnet-20241022
+
+# 使用多代理管理器
+python fm_agent_cli.py --agent-type multi_agent
+
+# 启用dry-run模式（无需API密钥）
+python fm_agent_cli.py --dry-run
+
+# 详细日志
+python fm_agent_cli.py --verbose
+```
+
+### 🔧 增强的诊断和错误处理
+
+FM Agent CLI 提供了全面的诊断功能，帮助用户快速识别和解决问题：
+
+#### API密钥状态检查
+CLI 会自动检测和显示所有支持的 API 密钥状态：
+```
+🔍 API Key Status:
+  • OpenAI: ✅ (20 chars)
+  • Anthropic: ❌ (0 chars)
+  • Gemini: ❌ (0 chars)
+  • DeepSeek: ✅ (17 chars)
+```
+
+#### 模型兼容性验证
+自动检查所选模型提供商是否有对应的 API 密钥：
+```
+🔧 Model Provider: deepseek
+⚠️ Model provider 'deepseek' may not be compatible with available API keys.
+Expected API key: DEEPSEEK_API_KEY
+```
+
+#### 调试模式
+使用 `--debug-litellm` 启用详细的 API 调试信息：
+```bash
+python fm_agent_cli.py --debug-litellm --task "create hello.py"
+```
+
+#### Dry-run 模式选项
+- `--dry-run auto` (默认): 自动检测 API 密钥
+- `--dry-run true`: 强制启用演示模式
+- `--dry-run false`: 强制启用实时模式（会警告缺失密钥）
+
+#### 故障排除示例
+```bash
+# 诊断 API 连接问题
+python fm_agent_cli.py --debug-litellm --task "test"
+
+# 验证环境配置
+python demo_diagnostics.py
+
+# 运行诊断测试
+python test_cli_diagnostics.py
+```
+
+### 支持的模型提供商
+
+| 提供商 | 模型示例 | 环境变量 |
+|--------|----------|----------|
+| OpenAI | `gpt-4o`, `gpt-4o-mini` | `OPENAI_API_KEY` |
+| Anthropic | `claude-3-5-sonnet-20241022` | `ANTHROPIC_API_KEY` |
+| Google | `gemini-pro` | `GOOGLE_API_KEY` |
+| Deepseek | `deepseek-chat` | `DEEPSEEK_API_KEY` |
+
+### Dry-Run模式（无需API密钥）
+
+FM Agent CLI支持dry-run模式，允许你在没有API密钥的情况下测试和演示CLI功能。CLI会自动从项目根目录加载`.env`文件中的环境变量。
+
+```bash
+# 启动dry-run模式
+python fm_agent_cli.py --dry-run
+
+# 或单任务模式
+python fm_agent_cli.py --dry-run --task "Create a hello world function"
+```
+
+在dry-run模式下：
+- ✅ 无需设置API密钥
+- ✅ 所有CLI功能正常工作
+- ✅ 显示模拟的代理响应
+- ✅ 完整的交互式体验
+- ✅ 安全演示和测试
+
+当没有API密钥时，CLI会自动启用dry-run模式并显示相应提示。
+
+#### 运行演示
+```bash
+# 运行完整演示脚本
+python demo_cli.py
+```
+
+演示脚本会测试所有主要功能并验证CLI在dry-run模式下正常工作。
+
+### 智能体类型
+
+- **`swe_bench`** (默认)：SWE-Bench优化的GitHub问题解决代理
+- **`multi_agent`**：通用多代理协调器
+- **`single`**：直接LLM交互
+
+### 使用示例
+
+#### 修复代码问题
+```
+fm-agent> Fix the division by zero error in calculator.py
+🤖 Processing task: Fix the division by zero error in calculator.py
+📝 Agent Response:
+The issue is in the `divide` function where there's no check for division by zero. Here's the fix:
+
+```python
+def divide(a, b):
+    if b == 0:
+        raise ValueError("Cannot divide by zero")
+    return a / b
+```
+
+I've added a check to raise a ValueError when attempting to divide by zero.
+```
+
+#### 添加新功能
+```
+fm-agent> Add a new method to User class for password validation
+🤖 Processing task: Add a new method to User class for password validation
+📝 Agent Response:
+I'll add a `validate_password` method to the User class that checks for:
+- Minimum length of 8 characters
+- At least one uppercase letter
+- At least one lowercase letter
+- At least one digit
+
+```python
+def validate_password(self, password: str) -> bool:
+    if len(password) < 8:
+        return False
+    if not any(c.isupper() for c in password):
+        return False
+    if not any(c.islower() for c in password):
+        return False
+    if not any(c.isdigit() for c in password):
+        return False
+    return True
+```
+```
+
+#### 重构代码
+```
+fm-agent> Refactor the User class to use dataclasses
+🤖 Processing task: Refactor the User class to use dataclasses
+📝 Agent Response:
+I'll refactor the User class to use the `dataclasses` module for cleaner code:
+
+```python
+from dataclasses import dataclass
+from typing import Optional
+
+@dataclass
+class User:
+    id: int
+    username: str
+    email: str
+    password_hash: str
+    created_at: datetime
+    is_active: bool = True
+    full_name: Optional[str] = None
+
+    def validate_password(self, password: str) -> bool:
+        # ... existing validation logic
+```
+
+This refactoring provides automatic `__init__`, `__repr__`, and `__eq__` methods.
+```
+
+### 内置命令
+
+| 命令 | 描述 |
+|------|------|
+| `help` | 显示帮助信息 |
+| `pwd` | 显示当前工作目录 |
+| `ls` | 列出当前目录文件 |
+| `cd <path>` | 切换工作目录 |
+| `exit`/`quit`/`q` | 退出CLI |
+
+### 高级功能
+
+#### 项目上下文感知
+CLI会自动检测：
+- Git仓库信息和当前分支
+- 项目结构和文件类型
+- 依赖关系和配置
+
+#### 安全执行
+- Shell命令安全审计
+- 文件路径越界检查
+- 危险操作警告
+
+#### 对话历史
+- 保持多轮对话上下文
+- 智能的任务关联
+- 结果缓存和重用
+
 ## 可用代理
 
 ### 基础代理
